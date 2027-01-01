@@ -239,7 +239,7 @@ const filaMeta = g => {
 const VW = {
   inicio() {
     const hoyM = today().slice(0, 7), act = ym === hoyM, D = act ? today() : endM(ym), r = resumen(ym), a = resumen(addM(ym, -1));
-    const n = neto(D), dn = n - neto(endM(addM(ym, -1))), pe = act ? pendientes() : [], px = act ? proximos(addD(today(), 7)) : [], cg = orden(r.cg);
+    const n = neto(D), n0 = neto(endM(addM(ym, -1))), dn = n - n0, suma = t => sum(T, x => x.t === t && x.d.startsWith(ym) && x.d <= D ? x.c : 0), hi = suma('i'), hg = suma('g'), hv = dn - hi + hg, prev = act ? sum(T, x => x.d > D && x.d.startsWith(ym) && x.t !== 't' ? (x.t === 'i' ? x.c : -x.c) : 0) : 0, lin = (l, v, c = '', f = 0) => `<div class="li" style="padding:5px 0${f ? ';border-top:1px solid var(--line);margin-top:4px;padding-top:9px' : ''}"><span class="${f ? '' : 'sub'}" style="white-space:normal">${l}</span><span class="${c}" ${f ? 'style="font-weight:600"' : ''}>${v}</span></div>`, pe = act ? pendientes() : [], px = act ? proximos(addD(today(), 7)) : [], cg = orden(r.cg);
     const dif = (x, y, malo) => y ? `<span class="${x === y ? '' : (x > y) === malo ? 'r' : 'g'}">${pc(pct(x - y, y), 1)}</span> frente a ${mesC(addM(ym, -1))}` : 'Sin datos del mes anterior';
     const comp = {}; for (const x of A) comp[x.tipo] = (comp[x.tipo] || 0) + saldo(x, D); for (const v of V) comp.inv = (comp.inv || 0) + valor(v, D);
     const pos = Object.keys(TIPO).filter(k => comp[k] > 0), tot = sum(pos, k => comp[k]), y = ym.slice(0, 4);
@@ -249,6 +249,7 @@ const VW = {
     + (pe.length ? `<div class="al"><span class="ic a">${ic('triangle-alert')}</span><div><b>${pe.length === 1 ? '1 recurrente por registrar' : pe.length + ' recurrentes por registrar'}</b><span class="sub">${h(pe.slice(0, 3).map(x => x.r.n).join(', '))}${pe.length > 3 ? '…' : ''}</span></div><button class="bt p s" data-a="ir:recurrentes">Ver</button></div>` : '')
     + (px.length ? `<button class="al" style="width:100%;text-align:left" data-a="ir:recurrentes"><span class="ic a">${ic('calendar-clock')}</span><div><b>Próximos 7 días</b><span class="sub">${h(px.slice(0, 3).map(x => `${x.r.n} (${diaC(x.d)})`).join(', '))}</span></div></button>` : '')
     + `<div class="grid"><section class="c"><div class="lab">${ic('scale')}Patrimonio total${act ? '' : ' a final de mes'}</div><div class="num big">${eur(n)}</div><p class="sub"><span class="${dn < 0 ? 'r' : 'g'}">${sg(dn)}</span> en ${fd(ym, {month: 'long'})}</p>
+      <div id="desglose" style="margin-top:12px">${lin('Tenías al empezar ' + fd(ym, {month: 'long'}), eur(n0)) + lin('Ingresos', sg(hi), 'g') + lin('Gastos', sg(-hg), 'r') + (hv ? lin('Cambio de valor de inversiones', sg(hv), hv < 0 ? 'r' : 'g') : '') + lin(act ? 'Tienes hoy' : 'Tenías a final de mes', eur(n), '', 1) + (prev ? lin('Previsto hasta fin de mes', sg(prev), prev < 0 ? 'r' : 'g') + lin('Tendrás a final de mes', eur(n + prev), '', 1) : '')}</div>
       <div class="ch" data-ch="neto" style="margin:14px 0"></div><div class="seg">${['30D', '6M', '12M', 'Todo'].map(x => `<button data-a="rango:${x}" aria-pressed="${x === rg()}">${x}</button>`).join('')}</div></section>
       <div class="duo"><button class="c" style="text-align:left" data-a="ver:i"><div class="lab">${ic('trending-up')}Ingresos</div><div class="num mid g">${eur(r.i)}</div><p class="sub">${dif(r.i, a.i, false)}</p></button>
       <button class="c" style="text-align:left" data-a="ver:g"><div class="lab">${ic('trending-down')}Gastos</div><div class="num mid r">${eur(r.g)}</div><p class="sub">${dif(r.g, a.g, true)}</p></button></div>
@@ -413,11 +414,13 @@ const usada = id => T.filter(x => x.acc === id || x.to === id).length, usos = id
 const pos = (n, l) => { const c = cents(F.v[n]); return c > 0 ? c : (er(`Escribe ${l} mayor que cero.`), 0); };
 const er = m => { $('#er').textContent = m; return false; };
 const cuentaDef = () => byId[ls.get('acc')]?.k === 'acc' ? ls.get('acc') : A[0]?.id || '';
+// Si estás mirando un mes pasado, lo nuevo se apunta en ese mes
+const fechaDef = () => ['inicio', 'movimientos', 'presupuestos', 'mi-mes'].includes(ruta()) && !(ruta() === 'movimientos' && M.all) && ym < today().slice(0, 7) ? endM(ym) : today();
 const K = {
   tx: {
     t: () => F.id ? 'Editar movimiento' : 'Nuevo movimiento',
-    ini: x => x ? {t: x.t, c: cin(x.c), d: x.d, cat: x.cat || '', acc: x.acc || '', to: x.to || '', n: x.n} : {t: 'g', c: '', d: today(), cat: '', acc: cuentaDef(), to: '', n: '', rep: false},
-    b: () => seg([['g', 'Gasto'], ['i', 'Ingreso'], ['t', 'Traspaso']]) + `<div class="amt">${din('c', 'aria-label="Importe en euros"' + (F.id ? '' : ' autofocus'))}</div>` + (F.v.t === 't' ? fld('Desde', sel('acc', sitios(1))) + fld('Hacia', sel('to', [['', 'Elige destino'], ...sitios(1)])) : cats(F.v.t) + fld(F.v.t === 'g' ? 'Pagado con' : 'Entra en', sel('acc', sitios()))) + fld('Fecha', inp('d', 'type="date" required')) + fld('Nota (opcional)', inp('n', 'maxlength="80"')) + (F.id || F.v.t === 't' ? '' : `<label class="ck"><input type="checkbox" name="rep" ${F.v.rep ? 'checked' : ''}>Se repite cada mes</label>`),
+    ini: x => x ? {t: x.t, c: cin(x.c), d: x.d, cat: x.cat || '', acc: x.acc || '', to: x.to || '', n: x.n} : {t: 'g', c: '', d: fechaDef(), cat: '', acc: cuentaDef(), to: '', n: '', rep: false},
+    b: () => seg([['g', 'Gasto'], ['i', 'Ingreso'], ['t', 'Traspaso']]) + `<div class="amt">${din('c', 'aria-label="Importe en euros"' + (F.id ? '' : ' autofocus'))}</div>` + (F.v.t === 't' ? fld('Desde', sel('acc', sitios(1))) + fld('Hacia', sel('to', [['', 'Elige destino'], ...sitios(1)])) : cats(F.v.t) + fld(F.v.t === 'g' ? 'Pagado con' : 'Entra en', sel('acc', sitios()))) + fld('Fecha', inp('d', 'type="date" required'), !F.id && F.v.d.slice(0, 7) < today().slice(0, 7) ? `Se apunta en ${mesL(F.v.d.slice(0, 7))}, el mes que estás mirando.` : '') + fld('Nota (opcional)', inp('n', 'maxlength="80"')) + (F.id || F.v.t === 't' ? '' : `<label class="ck"><input type="checkbox" name="rep" ${F.v.rep ? 'checked' : ''}>Se repite cada mes</label>`),
     async s(otro) {
       const c = pos('c', 'un importe'), v = F.v; if (!c) return false; if (!v.d) return er('Elige la fecha.'); if (!byId[v.acc]) return er('Elige una cuenta.');
       if (v.t === 't' ? !byId[v.to] || v.to === v.acc : !byId[v.cat]) return er(v.t === 't' ? 'Elige un destino distinto del origen.' : 'Elige una categoría.');

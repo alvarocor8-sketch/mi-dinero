@@ -1,5 +1,5 @@
 // Guarda la app en el móvil para que abra sin internet. Los datos no pasan por aquí.
-const C = 'mi-dinero-a1adf8dd', F = 'mi-dinero-letras';
+const C = 'mi-dinero-43744e6f', F = 'mi-dinero-letras';
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mi-dinero-') && x !== C && x !== F).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
